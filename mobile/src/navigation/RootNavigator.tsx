@@ -10,6 +10,7 @@ import { LoginScreen } from '../screens/LoginScreen';
 import { RegisterScreen } from '../screens/RegisterScreen';
 import { DiaryScreen } from '../screens/DiaryScreen';
 import { CameraScreen } from '../screens/CameraScreen';
+import { FavoriteMealsScreen } from '../screens/FavoriteMealsScreen';
 import { MealReviewScreen } from '../screens/MealReviewScreen';
 import { AnalyticsScreen } from '../screens/AnalyticsScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
@@ -82,6 +83,7 @@ export const RootNavigator = () => {
         {user ? (
           <>
             <Stack.Screen name="MainTabs" component={TabNavigator} />
+            <Stack.Screen name="FavoriteMeals" component={FavoriteMealsScreen} />
             <Stack.Screen name="MealReview" component={MealReviewScreen} />
           </>
         ) : (

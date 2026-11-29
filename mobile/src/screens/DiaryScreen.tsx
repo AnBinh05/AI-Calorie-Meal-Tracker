@@ -39,6 +39,16 @@ export const DiaryScreen = ({ navigation }: CompositeScreenProps<BottomTabScreen
 
   const displayedSummary = summary?.date === date ? summary : null;
 
+  const addFavorite = async (id: number) => {
+    try {
+      const response = await api.createFavoriteFromMeal(id);
+      if (!response.success) throw new Error(response.message);
+      Alert.alert('Đã lưu bữa yêu thích');
+    } catch {
+      Alert.alert('Không thể lưu bữa yêu thích', 'Vui lòng thử lại.');
+    }
+  };
+
   const handleDeleteMeal = async (id: number) => {
     Alert.alert('Xóa bữa ăn', 'Bạn có chắc chắn muốn xóa bữa ăn này không?', [
       { text: 'Hủy', style: 'cancel' },
@@ -89,6 +99,8 @@ export const DiaryScreen = ({ navigation }: CompositeScreenProps<BottomTabScreen
         </View>
         <CustomButton title="Ghi bữa ăn thủ công" testID="diary-manual-meal" onPress={() => navigation.navigate('MealReview', { date })} />
 
+        <CustomButton title="Bữa ăn yêu thích" testID="diary-favorites" variant="outline" onPress={() => navigation.navigate('FavoriteMeals', { date })} />
+
         {error ? <CustomButton title={error} testID="diary-retry" variant="outline" onPress={refresh} /> : null}
         {loading && !displayedSummary ? <ActivityIndicator accessibilityLabel="Đang tải nhật ký" /> : null}
         {displayedSummary && (
@@ -120,7 +132,16 @@ export const DiaryScreen = ({ navigation }: CompositeScreenProps<BottomTabScreen
                     meal.items.map((i) => `• ${i.name}: ${Math.round(i.calories)} kcal (${i.estimatedWeightGrams || 0}g)`).join('\n'),
                   [
                     { text: 'Sửa bữa ăn', onPress: () => navigation.navigate('MealReview', { meal }) },
-                    { text: 'Xóa bữa ăn', style: 'destructive', onPress: () => { if (meal.id != null) void handleDeleteMeal(meal.id); } },
+                    { text: 'Thao tác khác', onPress: () => {
+                      const id = meal.id;
+                      if (id == null) return;
+                      Alert.alert(meal.name || 'Bữa ăn', undefined, [
+                        { text: 'Đóng', style: 'cancel' },
+                        { text: 'Lưu yêu thích', onPress: () => void addFavorite(id) },
+                        { text: 'Xóa bữa ăn', style: 'destructive', onPress: () => void handleDeleteMeal(id) },
+                      ]);
+                    } },
+                    { text: 'Đóng', style: 'cancel' },
                   ]
                 );
               }}
