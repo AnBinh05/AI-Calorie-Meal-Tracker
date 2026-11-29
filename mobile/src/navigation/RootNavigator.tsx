@@ -3,6 +3,7 @@ import { View, ActivityIndicator } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { MainTabsParamList, RootStackParamList } from './types';
 import { useAuth } from '../context/AuthContext';
 
 import { LoginScreen } from '../screens/LoginScreen';
@@ -13,8 +14,8 @@ import { MealReviewScreen } from '../screens/MealReviewScreen';
 import { AnalyticsScreen } from '../screens/AnalyticsScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 
-const Stack = createNativeStackNavigator();
-const Tab = createBottomTabNavigator();
+const Stack = createNativeStackNavigator<RootStackParamList>();
+const Tab = createBottomTabNavigator<MainTabsParamList>();
 
 function TabNavigator() {
   return (

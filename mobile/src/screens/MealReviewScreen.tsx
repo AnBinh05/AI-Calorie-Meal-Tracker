@@ -1,21 +1,30 @@
-import React, { useState } from 'react';
-import { StyleSheet, Text, View, ScrollView, TextInput, TouchableOpacity, Alert, SafeAreaView, Image } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { StyleSheet, Text, View, ScrollView, TextInput, TouchableOpacity, Alert, Image } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { CustomButton } from '../components/CustomButton';
 import { AddMealItemModal } from '../components/AddMealItemModal';
 import { MealReviewItemCard } from '../components/MealReviewItemCard';
 import { api } from '../services/api';
-import { MealAnalysisResponse, MealItem, MealType } from '../types';
+import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { RootStackParamList } from '../navigation/types';
+import { colors } from '../theme';
+import { localDateKey } from '../services/dates';
+import { MealItem, MealType } from '../types';
 
-export const MealReviewScreen = ({ route, navigation }: any) => {
-  const { imageUri, analysisResult } = route.params as {
-    imageUri: string;
-    analysisResult: MealAnalysisResponse;
-  };
-
-  const [mealName, setMealName] = useState(analysisResult.suggestedMealName || 'Bữa ăn mới');
-  const [mealType, setMealType] = useState<MealType>('LUNCH');
-  const [items, setItems] = useState<MealItem[]>(analysisResult.recognizedItems || []);
-  const [healthTip, setHealthTip] = useState(analysisResult.healthTip || '');
+export const MealReviewScreen = ({ route, navigation }: NativeStackScreenProps<RootStackParamList, 'MealReview'>) => {
+  const { imageUri, analysisResult, meal, date } = route.params;
+  const [mealName, setMealName] = useState(meal?.name ?? analysisResult?.suggestedMealName ?? '');
+  const [mealType, setMealType] = useState<MealType>(meal?.mealType ?? 'LUNCH');
+  const [notes, setNotes] = useState(meal?.notes ?? '');
+  const [items, setItems] = useState(() =>
+    (meal?.items ?? analysisResult?.recognizedItems ?? []).map((item, key) => ({
+      key, item, ai: Boolean(analysisResult || (item.confidenceScore != null && item.confidenceScore !== 1)),
+      weight: String(item.estimatedWeightGrams ?? 100),
+    })),
+  );
+  const nextKey = useRef(items.length);
+  const savingRef = useRef(false);
+  const healthTip = meal?.healthTip ?? analysisResult?.healthTip;
   const [saving, setSaving] = useState(false);
   const [isAddModalVisible, setIsAddModalVisible] = useState(false);
 
@@ -26,77 +35,92 @@ export const MealReviewScreen = ({ route, navigation }: any) => {
     { type: 'SNACK', label: 'Phụ' },
   ];
 
-  const handleUpdateItemWeight = (index: number, gramsStr: string) => {
-    const newItems = [...items];
-    const item = newItems[index];
-    const oldWeight = item.estimatedWeightGrams || 100;
-    const newWeight = parseFloat(gramsStr) || 0;
-
-    if (oldWeight > 0 && newWeight > 0) {
-      const ratio = newWeight / oldWeight;
-      item.estimatedWeightGrams = newWeight;
-      item.calories = Math.round(item.calories * ratio * 10) / 10;
-      if (item.protein) item.protein = Math.round(item.protein * ratio * 10) / 10;
-      if (item.carbs) item.carbs = Math.round(item.carbs * ratio * 10) / 10;
-      if (item.fat) item.fat = Math.round(item.fat * ratio * 10) / 10;
-    }
-    setItems(newItems);
+  const handleUpdateItemWeight = (index: number, weight: string) => {
+    setItems(current => current.map((draft, position) => position === index ? { ...draft, weight } : draft));
   };
 
   const handleRemoveItem = (index: number) => {
-    setItems(items.filter((_, i) => i !== index));
+    setItems(current => current.filter((_, position) => position !== index));
   };
 
-  const handleAddItem = (newItem: MealItem) => {
-    setItems([...items, newItem]);
+  const handleAddItem = (item: MealItem) => {
+    const key = nextKey.current++;
+    setItems(current => [...current, { key, item, ai: false, weight: String(item.estimatedWeightGrams ?? 100) }]);
   };
 
-  const totalCalories = items.reduce((sum, i) => sum + (i.calories || 0), 0);
-  const totalProtein = items.reduce((sum, i) => sum + (i.protein || 0), 0);
-  const totalCarbs = items.reduce((sum, i) => sum + (i.carbs || 0), 0);
-  const totalFat = items.reduce((sum, i) => sum + (i.fat || 0), 0);
+  const nutritionItems = items.map(({ item, weight }) => {
+    const grams = Number(weight.replace(',', '.'));
+    if (!Number.isFinite(grams) || grams <= 0) return item;
+    const ratio = grams / (item.estimatedWeightGrams || 100);
+    return {
+      ...item,
+      estimatedWeightGrams: grams,
+      calories: item.calories * ratio,
+      protein: (item.protein ?? 0) * ratio,
+      carbs: (item.carbs ?? 0) * ratio,
+      fat: (item.fat ?? 0) * ratio,
+      fiber: (item.fiber ?? 0) * ratio,
+    };
+  });
+
+  const totalCalories = nutritionItems.reduce((sum, i) => sum + (i.calories || 0), 0);
+  const totalProtein = nutritionItems.reduce((sum, i) => sum + (i.protein || 0), 0);
+  const totalCarbs = nutritionItems.reduce((sum, i) => sum + (i.carbs || 0), 0);
+  const totalFat = nutritionItems.reduce((sum, i) => sum + (i.fat || 0), 0);
 
   const handleSaveMeal = async () => {
+    if (savingRef.current) return;
     if (items.length === 0) {
       Alert.alert('Lỗi', 'Bữa ăn phải có ít nhất 1 món');
       return;
     }
 
+    if (items.some(({ weight }) => {
+      const grams = Number(weight.replace(',', '.'));
+      return !Number.isFinite(grams) || grams <= 0;
+    })) {
+      Alert.alert('Khối lượng không hợp lệ', 'Nhập số gam lớn hơn 0 cho từng món.');
+      return;
+    }
+
     try {
+      savingRef.current = true;
       setSaving(true);
-      const res = await api.saveMeal({
-        mealDate: new Date().toISOString().split('T')[0],
+      const payload = {
+        mealDate: meal?.mealDate ?? date ?? localDateKey(),
         mealType,
-        name: mealName,
-        imageUrl: analysisResult.imageUrl || imageUri,
+        name: mealName.trim(),
+        imageUrl: analysisResult?.imageUrl,
         healthTip,
-        items,
-      });
+        notes: notes.trim(),
+        items: nutritionItems,
+      };
+      const res = meal?.id == null ? await api.saveMeal(payload) : await api.updateMeal(meal.id, payload);
 
       if (res.success) {
-        Alert.alert('Thành công', 'Đã lưu bữa ăn vào nhật ký dinh dưỡng!', [
-          { text: 'OK', onPress: () => navigation.navigate('DiaryTab') },
-        ]);
+        navigation.goBack();
+        navigation.navigate('MainTabs', { screen: 'DiaryTab' });
       } else {
         Alert.alert('Lỗi', res.message || 'Không thể lưu bữa ăn');
       }
-    } catch (e: any) {
-      Alert.alert('Lỗi', e.message || 'Đã xảy ra lỗi khi lưu bữa ăn');
+    } catch (e: unknown) {
+      Alert.alert('Lỗi', e instanceof Error ? e.message : 'Đã xảy ra lỗi khi lưu bữa ăn');
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
 
   return (
     <SafeAreaView style={styles.container}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
-          <Text style={styles.title}>Kiểm tra kết quả AI</Text>
-          <Text style={styles.subtitle}>Kiểm tra và tinh chỉnh số liệu trước khi lưu vào nhật ký</Text>
+          <Text style={styles.title}>{meal ? 'Chỉnh sửa bữa ăn' : analysisResult ? 'Kiểm tra kết quả AI' : 'Ghi bữa ăn thủ công'}</Text>
+          <Text style={styles.subtitle}>Kiểm tra các món và khẩu phần trước khi lưu.</Text>
         </View>
 
-        {imageUri ? (
-          <Image source={{ uri: imageUri }} style={styles.mealPreview} resizeMode="cover" />
+        {(imageUri ?? meal?.imageUrl) ? (
+          <Image source={{ uri: imageUri ?? meal?.imageUrl }} style={styles.mealPreview} resizeMode="cover" />
         ) : null}
 
         {/* Meal Type Selector */}
@@ -105,6 +129,9 @@ export const MealReviewScreen = ({ route, navigation }: any) => {
             <TouchableOpacity
               key={t.type}
               style={[styles.typeButton, mealType === t.type && styles.typeButtonActive]}
+              testID={`meal-type-${t.type}`}
+              accessibilityRole="button"
+              accessibilityState={{ selected: mealType === t.type }}
               onPress={() => setMealType(t.type)}
             >
               <Text style={[styles.typeText, mealType === t.type && styles.typeTextActive]}>
@@ -119,11 +146,18 @@ export const MealReviewScreen = ({ route, navigation }: any) => {
           <Text style={styles.inputLabel}>Tên bữa ăn</Text>
           <TextInput
             style={styles.textInput}
+            testID="meal-name"
+            accessibilityLabel="Tên bữa ăn"
             value={mealName}
             onChangeText={setMealName}
             placeholder="Ví dụ: Cơm gà xối mỡ"
             placeholderTextColor="#64748b"
           />
+        </View>
+
+        <View style={styles.inputContainer}>
+          <Text style={styles.inputLabel}>Ghi chú</Text>
+          <TextInput style={styles.textInput} testID="meal-notes" accessibilityLabel="Ghi chú" value={notes} onChangeText={setNotes} />
         </View>
 
         {/* Nutrition Summary Box */}
@@ -133,15 +167,15 @@ export const MealReviewScreen = ({ route, navigation }: any) => {
             <Text style={styles.summaryLabel}>Calories (kcal)</Text>
           </View>
           <View style={styles.macroCol}>
-            <Text style={[styles.summaryValue, { color: '#38bdf8' }]}>{Math.round(totalProtein)}g</Text>
+            <Text style={[styles.summaryValue, { color: colors.protein }]}>{Math.round(totalProtein)}g</Text>
             <Text style={styles.summaryLabel}>Protein</Text>
           </View>
           <View style={styles.macroCol}>
-            <Text style={[styles.summaryValue, { color: '#facc15' }]}>{Math.round(totalCarbs)}g</Text>
+            <Text style={[styles.summaryValue, { color: colors.carbs }]}>{Math.round(totalCarbs)}g</Text>
             <Text style={styles.summaryLabel}>Carbs</Text>
           </View>
           <View style={styles.macroCol}>
-            <Text style={[styles.summaryValue, { color: '#f43f5e' }]}>{Math.round(totalFat)}g</Text>
+            <Text style={[styles.summaryValue, { color: colors.fat }]}>{Math.round(totalFat)}g</Text>
             <Text style={styles.summaryLabel}>Fat</Text>
           </View>
         </View>
@@ -156,8 +190,8 @@ export const MealReviewScreen = ({ route, navigation }: any) => {
 
         {/* Item List Header */}
         <View style={styles.itemsHeader}>
-          <Text style={styles.sectionTitle}>Món ăn nhận diện ({items.length})</Text>
-          <TouchableOpacity onPress={() => setIsAddModalVisible(true)}>
+          <Text style={styles.sectionTitle}>Món trong bữa ({items.length})</Text>
+          <TouchableOpacity testID="add-meal-item" onPress={() => setIsAddModalVisible(true)}>
             <Text style={styles.addItemBtn}>+ Thêm món</Text>
           </TouchableOpacity>
         </View>
@@ -165,8 +199,10 @@ export const MealReviewScreen = ({ route, navigation }: any) => {
         {/* Modular Item Cards */}
         {items.map((item, index) => (
           <MealReviewItemCard
-            key={index}
-            item={item}
+            key={item.key}
+            item={nutritionItems[index]}
+            weight={item.weight}
+            ai={item.ai}
             index={index}
             onUpdateWeight={handleUpdateItemWeight}
             onRemove={handleRemoveItem}
@@ -174,11 +210,13 @@ export const MealReviewScreen = ({ route, navigation }: any) => {
         ))}
 
         <CustomButton
-          title="💾 Lưu vào nhật ký dinh dưỡng"
+          testID="save-meal"
+          title="Lưu vào nhật ký dinh dưỡng"
           onPress={handleSaveMeal}
           loading={saving}
           style={{ marginTop: 24, marginBottom: 40 }}
         />
+        <CustomButton title="Quay lại" testID="cancel-meal-review" variant="outline" disabled={saving} onPress={navigation.goBack} />
       </ScrollView>
 
       {/* Cross-platform Modal for adding custom items */}
@@ -280,6 +318,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   summaryValue: {
+    fontVariant: ['tabular-nums'],
     fontSize: 18,
     fontWeight: '800',
     color: '#10b981',

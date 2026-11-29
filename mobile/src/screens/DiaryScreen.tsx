@@ -1,41 +1,43 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { StyleSheet, Text, View, ScrollView, RefreshControl, SafeAreaView, TouchableOpacity, Alert } from 'react-native';
+import React, { useState, useCallback } from 'react';
+import { StyleSheet, Text, View, ScrollView, RefreshControl, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
 import { CalorieSummaryCard } from '../components/CalorieSummaryCard';
 import { MealCard } from '../components/MealCard';
 import { api } from '../services/api';
-import { DailySummary, Meal } from '../types';
+import { DailySummary } from '../types';
+import { CompositeScreenProps, useFocusEffect } from '@react-navigation/native';
+import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
+import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { MainTabsParamList, RootStackParamList } from '../navigation/types';
+import { localDateKey, offsetDays } from '../services/dates';
+import { CustomButton } from '../components/CustomButton';
 
-export const DiaryScreen = ({ navigation }: any) => {
+export const DiaryScreen = ({ navigation }: CompositeScreenProps<BottomTabScreenProps<MainTabsParamList, 'DiaryTab'>, NativeStackScreenProps<RootStackParamList>>) => {
+  const [day, setDay] = useState(() => new Date());
+  const date = localDateKey(day);
+  const today = localDateKey();
   const [summary, setSummary] = useState<DailySummary | null>(null);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
+  const [reload, setReload] = useState(0);
+  const refresh = () => setReload(current => current + 1);
 
-  const fetchDailyData = useCallback(async () => {
-    try {
-      const res = await api.getDailySummary();
-      if (res.success && res.data) {
-        setSummary(res.data);
-      }
-    } catch (e: any) {
-      console.warn('Lỗi khi tải dữ liệu nhật ký:', e.message);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchDailyData();
-    const unsubscribe = navigation.addListener('focus', () => {
-      fetchDailyData();
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    setLoading(true);
+    setError('');
+    api.getDailySummary(date).then(response => {
+      if (!response.success || !response.data) throw new Error(response.message);
+      if (active) setSummary(response.data);
+    }).catch(() => {
+      if (active) setError('Không thể tải nhật ký. Vui lòng thử lại.');
+    }).finally(() => {
+      if (active) setLoading(false);
     });
-    return unsubscribe;
-  }, [navigation, fetchDailyData]);
+    return () => { active = false; };
+  }, [date, reload]));
 
-  const onRefresh = () => {
-    setRefreshing(true);
-    fetchDailyData();
-  };
+  const displayedSummary = summary?.date === date ? summary : null;
 
   const handleDeleteMeal = async (id: number) => {
     Alert.alert('Xóa bữa ăn', 'Bạn có chắc chắn muốn xóa bữa ăn này không?', [
@@ -46,8 +48,8 @@ export const DiaryScreen = ({ navigation }: any) => {
         onPress: async () => {
           try {
             await api.deleteMeal(id);
-            fetchDailyData();
-          } catch (e: any) {
+            refresh();
+          } catch {
             Alert.alert('Lỗi', 'Không thể xóa bữa ăn');
           }
         },
@@ -59,42 +61,55 @@ export const DiaryScreen = ({ navigation }: any) => {
     <SafeAreaView style={styles.container}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#10b981" />}
+        refreshControl={<RefreshControl refreshing={loading && Boolean(displayedSummary)} onRefresh={refresh} tintColor="#10b981" />}
       >
         <View style={styles.header}>
           <View>
-            <Text style={styles.greeting}>Hôm nay</Text>
+            <Text style={styles.greeting}>{date === today ? 'Hôm nay' : 'Nhật ký bữa ăn'}</Text>
             <Text style={styles.dateText}>
-              {new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'long' })}
+              {day.toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'long' })}
             </Text>
           </View>
           <TouchableOpacity
             style={styles.scanQuickBtn}
+            testID="diary-scan"
             onPress={() => navigation.navigate('CameraTab')}
           >
             <Text style={styles.scanQuickText}>📸 Chụp bữa ăn</Text>
           </TouchableOpacity>
         </View>
 
-        {summary && (
+        <View style={styles.header}>
+          <TouchableOpacity testID="diary-previous-day" accessibilityRole="button" accessibilityLabel="Ngày trước" onPress={() => setDay(current => offsetDays(current, -1))}>
+            <Text style={styles.dateText}>‹ Ngày trước</Text>
+          </TouchableOpacity>
+          <TouchableOpacity testID="diary-next-day" accessibilityRole="button" accessibilityLabel="Ngày sau" accessibilityState={{ disabled: date === today }} disabled={date === today} onPress={() => setDay(current => offsetDays(current, 1))}>
+            <Text style={styles.dateText}>Ngày sau ›</Text>
+          </TouchableOpacity>
+        </View>
+        <CustomButton title="Ghi bữa ăn thủ công" testID="diary-manual-meal" onPress={() => navigation.navigate('MealReview', { date })} />
+
+        {error ? <CustomButton title={error} testID="diary-retry" variant="outline" onPress={refresh} /> : null}
+        {loading && !displayedSummary ? <ActivityIndicator accessibilityLabel="Đang tải nhật ký" /> : null}
+        {displayedSummary && (
           <CalorieSummaryCard
-            consumedCalories={summary.totalCaloriesConsumed || 0}
-            targetCalories={summary.calorieTarget || 2000}
-            consumedProtein={summary.totalProteinConsumed || 0}
-            targetProtein={summary.proteinTargetGrams || 150}
-            consumedCarbs={summary.totalCarbsConsumed || 0}
-            targetCarbs={summary.carbsTargetGrams || 225}
-            consumedFat={summary.totalFatConsumed || 0}
-            targetFat={summary.fatTargetGrams || 55}
+            consumedCalories={displayedSummary.totalCaloriesConsumed || 0}
+            targetCalories={displayedSummary.calorieTarget || 2000}
+            consumedProtein={displayedSummary.totalProteinConsumed || 0}
+            targetProtein={displayedSummary.proteinTargetGrams || 150}
+            consumedCarbs={displayedSummary.totalCarbsConsumed || 0}
+            targetCarbs={displayedSummary.carbsTargetGrams || 225}
+            consumedFat={displayedSummary.totalFatConsumed || 0}
+            targetFat={displayedSummary.fatTargetGrams || 55}
           />
         )}
 
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Các bữa ăn đã ghi nhận ({summary?.meals?.length || 0})</Text>
+          <Text style={styles.sectionTitle}>Các bữa ăn đã ghi nhận ({displayedSummary?.meals?.length || 0})</Text>
         </View>
 
-        {summary?.meals && summary.meals.length > 0 ? (
-          summary.meals.map((meal) => (
+        {displayedSummary?.meals && displayedSummary.meals.length > 0 ? (
+          displayedSummary.meals.map((meal) => (
             <MealCard
               key={meal.id}
               meal={meal}
@@ -104,21 +119,21 @@ export const DiaryScreen = ({ navigation }: any) => {
                   `Tổng calories: ${Math.round(meal.totalCalories)} kcal\nProtein: ${Math.round(meal.totalProtein)}g\nCarbs: ${Math.round(meal.totalCarbs)}g\nFat: ${Math.round(meal.totalFat)}g\n\nDanh sách món:\n` +
                     meal.items.map((i) => `• ${i.name}: ${Math.round(i.calories)} kcal (${i.estimatedWeightGrams || 0}g)`).join('\n'),
                   [
-                    { text: 'Đóng', style: 'cancel' },
-                    { text: 'Xóa bữa ăn', style: 'destructive', onPress: () => handleDeleteMeal(meal.id!) },
+                    { text: 'Sửa bữa ăn', onPress: () => navigation.navigate('MealReview', { meal }) },
+                    { text: 'Xóa bữa ăn', style: 'destructive', onPress: () => { if (meal.id != null) void handleDeleteMeal(meal.id); } },
                   ]
                 );
               }}
             />
           ))
         ) : (
-          <View style={styles.emptyContainer}>
+          !loading && !error && displayedSummary ? <View style={styles.emptyContainer}>
             <Text style={styles.emptyEmoji}>🍽️</Text>
-            <Text style={styles.emptyTitle}>Chưa có bữa ăn nào hôm nay</Text>
+            <Text style={styles.emptyTitle}>Chưa có bữa ăn nào trong ngày này</Text>
             <Text style={styles.emptySubtitle}>
               Chụp ảnh đĩa thức ăn của bạn để Gemini AI tự động phân tích calo và macros!
             </Text>
-          </View>
+          </View> : null
         )}
       </ScrollView>
     </SafeAreaView>

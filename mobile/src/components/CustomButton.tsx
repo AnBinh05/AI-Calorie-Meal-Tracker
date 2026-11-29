@@ -3,6 +3,7 @@ import { StyleSheet, Text, TouchableOpacity, ActivityIndicator, ViewStyle, TextS
 
 interface CustomButtonProps {
   title: string;
+  testID?: string;
   onPress: () => void;
   loading?: boolean;
   disabled?: boolean;
@@ -13,6 +14,7 @@ interface CustomButtonProps {
 
 export const CustomButton: React.FC<CustomButtonProps> = ({
   title,
+  testID,
   onPress,
   loading = false,
   disabled = false,
@@ -38,6 +40,7 @@ export const CustomButton: React.FC<CustomButtonProps> = ({
   const getTextColor = () => {
     if (disabled) return '#94a3b8';
     if (variant === 'outline') return '#10b981';
+    if (variant === 'primary' || variant === 'danger') return '#0f172a';
     return '#ffffff';
   };
 
@@ -49,6 +52,10 @@ export const CustomButton: React.FC<CustomButtonProps> = ({
         variant === 'outline' && styles.outlineButton,
         style,
       ]}
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={{ disabled: disabled || loading, busy: loading }}
       onPress={onPress}
       disabled={disabled || loading}
       activeOpacity={0.8}
