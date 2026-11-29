@@ -1,21 +1,25 @@
+import * as FileSystem from 'expo-file-system';
 import * as ImageManipulator from 'expo-image-manipulator';
+import { ImagePickerAsset } from 'expo-image-picker';
+
+const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 
 export const imageService = {
-  /**
-   * Nén và resize ảnh về kích thước tối ưu (chiều rộng tối đa 1080px, chất lượng 0.8 JPEG)
-   * nhằm tiết kiệm băng thông và tối ưu tốc độ phân tích cho AI
-   */
-  async optimizeMealImage(uri: string): Promise<string> {
-    try {
-      const manipResult = await ImageManipulator.manipulateAsync(
+  async optimizeMealImage({ uri, width, height }: ImagePickerAsset): Promise<string> {
+    const longestSide = Math.max(width, height);
+    for (const [maxSide, compress] of [[1080, 0.8], [1080, 0.6], [720, 0.55], [480, 0.45]]) {
+      const resize = width >= height ? { width: maxSide } : { height: maxSide };
+      const result = await ImageManipulator.manipulateAsync(
         uri,
-        [{ resize: { width: 1080 } }],
-        { compress: 0.8, format: ImageManipulator.SaveFormat.JPEG }
+        longestSide > maxSide ? [{ resize }] : [],
+        { compress, format: ImageManipulator.SaveFormat.JPEG },
       );
-      return manipResult.uri;
-    } catch (error) {
-      console.warn('Không thể nén ảnh, sử dụng ảnh gốc:', error);
-      return uri;
+      const file = await FileSystem.getInfoAsync(result.uri);
+      if (file.exists && file.size <= MAX_IMAGE_BYTES) {
+        return result.uri;
+      }
+      await FileSystem.deleteAsync(result.uri, { idempotent: true });
     }
+    throw new Error('Không thể nén ảnh xuống dưới 2 MB. Hãy chọn ảnh khác.');
   },
 };

@@ -54,7 +54,7 @@ apiClient.interceptors.request.use(
 apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
-    if (error?.response?.status === 401) {
+    if (error?.response?.status === 401 && !['/auth/login', '/auth/register'].includes(error.config?.url)) {
       await authStorage.clearAuth();
       unauthorizedHandler?.();
     }
@@ -93,23 +93,11 @@ export const api = {
   // Meals & AI Analysis
   async analyzeMealPhoto(imageUri: string): Promise<ApiResponse<MealAnalysisResponse>> {
     const formData = new FormData();
-    const filename = imageUri.split('/').pop() || 'meal_photo.jpg';
-    const match = /\.(\w+)$/.exec(filename);
-    const type = match ? `image/${match[1]}` : 'image/jpeg';
+    const image = { uri: imageUri, name: 'meal.jpg', type: 'image/jpeg' };
+    formData.append('image', image as unknown as Blob);
 
-    // @ts-ignore
-    formData.append('image', {
-      uri: imageUri,
-      name: filename,
-      type,
-    });
-
-    const token = await authStorage.getToken();
-    const res = await axios.post<ApiResponse<MealAnalysisResponse>>(`${BASE_API_URL}/meals/analyze`, formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-        Authorization: token ? `Bearer ${token}` : '',
-      },
+    const res = await apiClient.post<ApiResponse<MealAnalysisResponse>>('/meals/analyze', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
     });
     return res.data;
   },
