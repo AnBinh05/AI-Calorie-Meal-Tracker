@@ -94,7 +94,7 @@ export function FavoriteMealsScreen({ route, navigation }: NativeStackScreenProp
                 <CustomButton title="Trang trước" testID="favorites-previous" disabled={page === 0 || busyId !== null} onPress={() => setPage(page - 1)} />
                 <CustomButton title="Trang sau" testID="favorites-next" disabled={last || busyId !== null} onPress={() => setPage(page + 1)} />
               </View>
-            ) : null}
+            ) : undefined}
           />}
     </SafeAreaView>
   );

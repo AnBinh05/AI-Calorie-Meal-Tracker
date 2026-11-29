@@ -21,7 +21,7 @@ export const CameraScreen = ({ navigation }: CompositeScreenProps<BottomTabScree
     }
 
     const result = await ImagePicker.launchCameraAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ['images'],
       allowsEditing: true,
       aspect: [4, 3],
       quality: 0.9,
@@ -40,7 +40,7 @@ export const CameraScreen = ({ navigation }: CompositeScreenProps<BottomTabScree
     }
 
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ['images'],
       allowsEditing: true,
       aspect: [4, 3],
       quality: 0.9,
@@ -178,7 +178,7 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   analyzingOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(9, 13, 22, 0.85)',
     justifyContent: 'center',
     alignItems: 'center',
