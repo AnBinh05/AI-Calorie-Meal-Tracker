@@ -5,6 +5,8 @@ import { MealItem } from '../types';
 interface MealReviewItemCardProps {
   item: MealItem;
   index: number;
+  weight: string;
+  ai: boolean;
   onUpdateWeight: (index: number, gramsStr: string) => void;
   onRemove: (index: number) => void;
 }
@@ -12,6 +14,8 @@ interface MealReviewItemCardProps {
 export const MealReviewItemCard: React.FC<MealReviewItemCardProps> = ({
   item,
   index,
+  weight,
+  ai,
   onUpdateWeight,
   onRemove,
 }) => {
@@ -19,6 +23,7 @@ export const MealReviewItemCard: React.FC<MealReviewItemCardProps> = ({
     <View style={styles.itemRow}>
       <View style={{ flex: 1 }}>
         <Text style={styles.itemName}>{item.name}</Text>
+        <Text style={styles.itemNutri}>{ai ? "✨ AI Scan" : "✍️ Thủ công"}</Text>
         <Text style={styles.itemNutri}>
           {Math.round(item.calories)} kcal • P: {Math.round(item.protein || 0)}g • C: {Math.round(item.carbs || 0)}g • F: {Math.round(item.fat || 0)}g
         </Text>
@@ -28,8 +33,10 @@ export const MealReviewItemCard: React.FC<MealReviewItemCardProps> = ({
         <TextInput
           style={styles.weightInput}
           keyboardType="numeric"
-          defaultValue={item.estimatedWeightGrams ? String(item.estimatedWeightGrams) : '100'}
-          onEndEditing={(e) => onUpdateWeight(index, e.nativeEvent.text)}
+          testID={`meal-weight-${index}`}
+          accessibilityLabel={`Khối lượng món ${item.name}, tính bằng gam`}
+          value={weight}
+          onChangeText={text => onUpdateWeight(index, text)}
         />
         <Text style={styles.unitText}>g</Text>
       </View>
@@ -37,6 +44,7 @@ export const MealReviewItemCard: React.FC<MealReviewItemCardProps> = ({
       <TouchableOpacity
         style={styles.removeBtn}
         onPress={() => onRemove(index)}
+        testID={`remove-meal-item-${index}`}
         accessibilityLabel={`Xóa món ${item.name}`}
         accessibilityRole="button"
       >
@@ -62,6 +70,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   itemNutri: {
+    fontVariant: ['tabular-nums'],
     color: '#94a3b8',
     fontSize: 11,
   },
@@ -75,6 +84,7 @@ const styles = StyleSheet.create({
     marginRight: 8,
   },
   weightInput: {
+    fontVariant: ['tabular-nums'],
     color: '#f8fafc',
     fontWeight: '700',
     fontSize: 13,

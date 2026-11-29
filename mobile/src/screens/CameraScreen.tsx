@@ -1,10 +1,15 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, View, TouchableOpacity, Image, Alert, ActivityIndicator, SafeAreaView } from 'react-native';
+import { StyleSheet, Text, View, TouchableOpacity, Image, Alert, ActivityIndicator } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { imageService } from '../services/imageService';
+import { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
+import { CompositeScreenProps } from '@react-navigation/native';
+import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { MainTabsParamList, RootStackParamList } from '../navigation/types';
 import { api } from '../services/api';
 
-export const CameraScreen = ({ navigation }: any) => {
+export const CameraScreen = ({ navigation }: CompositeScreenProps<BottomTabScreenProps<MainTabsParamList, 'CameraTab'>, NativeStackScreenProps<RootStackParamList>>) => {
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
 
@@ -23,7 +28,7 @@ export const CameraScreen = ({ navigation }: any) => {
     });
 
     if (!result.canceled && result.assets && result.assets[0]) {
-      handleImageSelected(result.assets[0].uri);
+      await handleImageSelected(result.assets[0]);
     }
   };
 
@@ -42,16 +47,16 @@ export const CameraScreen = ({ navigation }: any) => {
     });
 
     if (!result.canceled && result.assets && result.assets[0]) {
-      handleImageSelected(result.assets[0].uri);
+      await handleImageSelected(result.assets[0]);
     }
   };
 
-  const handleImageSelected = async (uri: string) => {
-    setSelectedImage(uri);
+  const handleImageSelected = async (asset: ImagePicker.ImagePickerAsset) => {
+    setSelectedImage(asset.uri);
     try {
       setAnalyzing(true);
       // Nén ảnh client-side
-      const optimizedUri = await imageService.optimizeMealImage(uri);
+      const optimizedUri = await imageService.optimizeMealImage(asset);
       
       // Gửi backend phân tích qua Gemini Vision
       const response = await api.analyzeMealPhoto(optimizedUri);
@@ -100,7 +105,8 @@ export const CameraScreen = ({ navigation }: any) => {
       <View style={styles.buttonGroup}>
         <TouchableOpacity
           style={[styles.actionButton, styles.cameraButton]}
-          onPress={takePhoto}
+          testID="take-meal-photo"
+          onPress={() => takePhoto().catch(() => Alert.alert('Lỗi', 'Không thể mở camera'))}
           disabled={analyzing}
         >
           <Text style={styles.cameraButtonText}>📷 Chụp ảnh ngay</Text>
@@ -108,7 +114,8 @@ export const CameraScreen = ({ navigation }: any) => {
 
         <TouchableOpacity
           style={[styles.actionButton, styles.galleryButton]}
-          onPress={pickImage}
+          testID="pick-meal-photo"
+          onPress={() => pickImage().catch(() => Alert.alert('Lỗi', 'Không thể mở thư viện ảnh'))}
           disabled={analyzing}
         >
           <Text style={styles.galleryButtonText}>🖼️ Chọn từ thư viện</Text>

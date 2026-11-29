@@ -11,18 +11,18 @@ interface AddMealItemModalProps {
 export const AddMealItemModal: React.FC<AddMealItemModalProps> = ({ visible, onClose, onAdd }) => {
   const [name, setName] = useState('');
   const [weight, setWeight] = useState('100');
-  const [calories, setCalories] = useState('150');
-  const [protein, setProtein] = useState('5');
-  const [carbs, setCarbs] = useState('20');
-  const [fat, setFat] = useState('5');
+  const [calories, setCalories] = useState('');
+  const [protein, setProtein] = useState('');
+  const [carbs, setCarbs] = useState('');
+  const [fat, setFat] = useState('');
 
   const handleReset = () => {
     setName('');
     setWeight('100');
-    setCalories('150');
-    setProtein('5');
-    setCarbs('20');
-    setFat('5');
+    setCalories('');
+    setProtein('');
+    setCarbs('');
+    setFat('');
     onClose();
   };
 
@@ -32,11 +32,17 @@ export const AddMealItemModal: React.FC<AddMealItemModalProps> = ({ visible, onC
       return;
     }
 
-    const weightNum = parseFloat(weight) || 100;
-    const caloriesNum = parseFloat(calories) || 0;
-    const proteinNum = parseFloat(protein) || 0;
-    const carbsNum = parseFloat(carbs) || 0;
-    const fatNum = parseFloat(fat) || 0;
+    const parse = (text: string) => Number(text.trim().replace(',', '.'));
+    const weightNum = parse(weight);
+    const caloriesNum = parse(calories);
+    const proteinNum = parse(protein);
+    const carbsNum = parse(carbs);
+    const fatNum = parse(fat);
+    if (weightNum <= 0 || !calories.trim() ||
+        [weightNum, caloriesNum, proteinNum, carbsNum, fatNum].some(value => !Number.isFinite(value) || value < 0)) {
+      Alert.alert('Giá trị không hợp lệ', 'Nhập khối lượng lớn hơn 0 và giá trị dinh dưỡng không âm.');
+      return;
+    }
 
     onAdd({
       name: name.trim(),
@@ -47,7 +53,6 @@ export const AddMealItemModal: React.FC<AddMealItemModalProps> = ({ visible, onC
       carbs: carbsNum,
       fat: fatNum,
       fiber: 0,
-      confidenceScore: 1.0,
     });
 
     handleReset();
@@ -64,6 +69,7 @@ export const AddMealItemModal: React.FC<AddMealItemModalProps> = ({ visible, onC
             <Text style={styles.inputLabel}>Tên món ăn (*)</Text>
             <TextInput
               style={styles.textInput}
+              testID="manual-item-name"
               value={name}
               onChangeText={setName}
               placeholder="Ví dụ: Dưa leo cắt lát"
@@ -77,6 +83,7 @@ export const AddMealItemModal: React.FC<AddMealItemModalProps> = ({ visible, onC
               <Text style={styles.inputLabel}>Khối lượng (g)</Text>
               <TextInput
                 style={styles.textInput}
+                testID="manual-item-weight"
                 value={weight}
                 onChangeText={setWeight}
                 keyboardType="numeric"
@@ -88,10 +95,11 @@ export const AddMealItemModal: React.FC<AddMealItemModalProps> = ({ visible, onC
               <Text style={styles.inputLabel}>Calo (kcal)</Text>
               <TextInput
                 style={styles.textInput}
+                testID="manual-item-calories"
                 value={calories}
                 onChangeText={setCalories}
                 keyboardType="numeric"
-                placeholder="150"
+                placeholder="0"
                 placeholderTextColor="#64748b"
               />
             </View>
@@ -102,10 +110,11 @@ export const AddMealItemModal: React.FC<AddMealItemModalProps> = ({ visible, onC
               <Text style={[styles.inputLabel, { color: '#60A5FA' }]}>Protein (g)</Text>
               <TextInput
                 style={styles.textInput}
+                testID="manual-item-protein"
                 value={protein}
                 onChangeText={setProtein}
                 keyboardType="numeric"
-                placeholder="5"
+                placeholder="0"
                 placeholderTextColor="#64748b"
               />
             </View>
@@ -113,10 +122,11 @@ export const AddMealItemModal: React.FC<AddMealItemModalProps> = ({ visible, onC
               <Text style={[styles.inputLabel, { color: '#FBBF24' }]}>Carbs (g)</Text>
               <TextInput
                 style={styles.textInput}
+                testID="manual-item-carbs"
                 value={carbs}
                 onChangeText={setCarbs}
                 keyboardType="numeric"
-                placeholder="20"
+                placeholder="0"
                 placeholderTextColor="#64748b"
               />
             </View>
@@ -124,6 +134,7 @@ export const AddMealItemModal: React.FC<AddMealItemModalProps> = ({ visible, onC
               <Text style={[styles.inputLabel, { color: '#F472B6' }]}>Fat (g)</Text>
               <TextInput
                 style={styles.textInput}
+                testID="manual-item-fat"
                 value={fat}
                 onChangeText={setFat}
                 keyboardType="numeric"
