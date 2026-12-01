@@ -14,9 +14,9 @@
 
 ## 🎬 Video giới thiệu NutriAI
 
-[![Tải video giới thiệu NutriAI](docs/demo/nutriai-preview.jpg)](https://raw.githubusercontent.com/AnBinh05/AI-Calorie-Meal-Tracker/develop/docs/demo/nutriai-giang-giai-tieng-nhat.mp4)
+[![Phát video giới thiệu NutriAI](docs/demo/nutriai-preview.jpg)](https://cdn.jsdelivr.net/gh/AnBinh05/AI-Calorie-Meal-Tracker@develop/docs/demo/nutriai-video.mp4)
 
-[Tải video MP4 để xem](https://raw.githubusercontent.com/AnBinh05/AI-Calorie-Meal-Tracker/develop/docs/demo/nutriai-giang-giai-tieng-nhat.mp4) · 2 phút 44 giây · Thuyết minh tiếng Nhật
+[▶️ Phát video trực tiếp](https://cdn.jsdelivr.net/gh/AnBinh05/AI-Calorie-Meal-Tracker@develop/docs/demo/nutriai-video.mp4) · 2 phút 44 giây · Thuyết minh tiếng Nhật
 
 Video giới thiệu bản web với dữ liệu demo, từ quét ảnh và chỉnh khẩu phần đến nhật ký, món yêu thích, thống kê và xuất báo cáo.
 
