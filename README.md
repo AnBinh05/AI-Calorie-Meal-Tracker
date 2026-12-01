@@ -12,6 +12,16 @@
 
 ---
 
+## 🎬 Video giới thiệu NutriAI
+
+[![Xem video giới thiệu NutriAI](docs/demo/nutriai-preview.jpg)](docs/demo/nutriai-giang-giai-tieng-nhat.mp4)
+
+[Xem hoặc tải video MP4](docs/demo/nutriai-giang-giai-tieng-nhat.mp4) · 2 phút 44 giây · Thuyết minh tiếng Nhật
+
+Video giới thiệu bản web với dữ liệu demo, từ quét ảnh và chỉnh khẩu phần đến nhật ký, món yêu thích, thống kê và xuất báo cáo.
+
+---
+
 ## 📌 1. Giới thiệu tổng quan (Overview)
 
 Việc ghi chép nhật ký ăn uống thủ công thường tốn nhiều thời gian, phức tạp và khiến phần lớn người dùng dễ nản lòng sau một vài ngày. **AI Calorie & Meal Tracker** được phát triển nhằm tự động hóa và đơn giản hóa quy trình theo dõi dinh dưỡng hằng ngày:
