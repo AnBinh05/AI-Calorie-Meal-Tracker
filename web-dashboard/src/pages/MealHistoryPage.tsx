@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { api } from '../services/api';
+import { api, resolveMealImageUrl } from '../services/api';
 import { CreateMealRequest, Meal, MealItem, MealType } from '../types';
 import { AiMealReviewModal } from '../components/AiMealReviewModal';
 import { toLocalISODate, shiftISODate } from '../utils/formatters';
@@ -266,7 +266,7 @@ export const MealHistoryPage: React.FC = () => {
 
                 {meal.imageUrl && (
                   <div style={{ height: '180px', borderRadius: 'var(--radius-md)', overflow: 'hidden', marginBottom: '16px' }}>
-                    <img src={meal.imageUrl} alt={meal.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    <img src={resolveMealImageUrl(meal.imageUrl)} alt={meal.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                   </div>
                 )}
 
@@ -361,7 +361,7 @@ export const MealHistoryPage: React.FC = () => {
           setEditingMeal(null);
         }}
         mode={modalMode}
-        imagePreviewUrl={editingMeal?.imageUrl}
+        imagePreviewUrl={resolveMealImageUrl(editingMeal?.imageUrl)}
         initialMealName={editingMeal?.name}
         initialMealType={editingMeal?.mealType || 'LUNCH'}
         initialItems={editingMeal?.items}

@@ -6,7 +6,7 @@ import { AiMealReviewModal } from '../components/AiMealReviewModal';
 import { WeeklyCalorieMiniChart, DayCalorieData } from '../components/WeeklyCalorieMiniChart';
 import { MacroBadge } from '../components/MacroBadge';
 import { FavoriteMealsQuickWidget } from '../components/FavoriteMealsQuickWidget';
-import { api } from '../services/api';
+import { api, resolveMealImageUrl } from '../services/api';
 import { DailySummary, Meal, MealType, MealAnalysisResponse, CreateMealRequest, MealItem } from '../types';
 import { toLocalISODate, shiftISODate } from '../utils/formatters';
 import { Sparkles, Utensils, Plus, Trash2, Calendar, Heart, ChevronLeft, ChevronRight, RefreshCw, Pencil } from 'lucide-react';
@@ -583,7 +583,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigateToFavori
                                   flexShrink: 0
                                 }}>
                                   {meal.imageUrl ? (
-                                    <img src={meal.imageUrl} alt={meal.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                    <img src={resolveMealImageUrl(meal.imageUrl)} alt={meal.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                                   ) : (
                                     <span>🍽️</span>
                                   )}
@@ -853,7 +853,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigateToFavori
           setEditingMeal(null);
         }}
         mode={modalMode}
-        imagePreviewUrl={selectedImagePreview}
+        imagePreviewUrl={resolveMealImageUrl(selectedImagePreview)}
         initialMealName={editingMeal ? editingMeal.name : aiAnalysisResult?.suggestedMealName}
         initialMealType={editingMeal ? editingMeal.mealType : targetMealTypeForScan}
         initialItems={editingMeal ? editingMeal.items : aiAnalysisResult?.recognizedItems}

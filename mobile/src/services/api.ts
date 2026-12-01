@@ -26,6 +26,10 @@ export const BASE_API_URL = envBaseUrl
     : `${envBaseUrl}/api/v1`
   : defaultBaseUrl;
 
+export function resolveMealImageUrl(url?: string): string | undefined {
+  return url?.startsWith('/uploads/') ? BASE_API_URL.slice(0, -'/api/v1'.length) + url : url;
+}
+
 let unauthorizedHandler: (() => void) | null = null;
 
 export const setUnauthorizedHandler = (handler: (() => void) | null) => {

@@ -21,6 +21,10 @@ export const BASE_API_URL = rawApiBase
   ? (rawApiBase.endsWith('/api/v1') ? rawApiBase : `${rawApiBase}/api/v1`)
   : 'http://localhost:8080/api/v1';
 
+export function resolveMealImageUrl(url?: string): string | undefined {
+  return url?.startsWith('/uploads/') ? BASE_API_URL.slice(0, -'/api/v1'.length) + url : url;
+}
+
 const apiClient = axios.create({
   baseURL: BASE_API_URL,
   headers: {
@@ -82,6 +86,9 @@ export const api = {
   async analyzeMealImage(file: File): Promise<ApiResponse<MealAnalysisResponse>> {
     // Tối ưu hóa ảnh phía Client trước khi gửi (giảm 95% dung lượng truyền mạng)
     const optimizedFile = await compressImage(file);
+    if (optimizedFile.size > 2 * 1024 * 1024) {
+      throw new Error("Ảnh sau khi nén vượt quá 2 MB. Vui lòng chọn ảnh nhỏ hơn.");
+    }
     const formData = new FormData();
     formData.append('image', optimizedFile);
 
