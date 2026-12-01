@@ -1,3 +1,4 @@
+import { resolveMealImageUrl } from '../services/api';
 import React from 'react';
 import { StyleSheet, Text, View, Image, TouchableOpacity } from 'react-native';
 import { Meal } from '../types';
@@ -20,7 +21,7 @@ export const MealCard: React.FC<MealCardProps> = ({ meal, onPress, onDelete }) =
 
       <View style={styles.contentRow}>
         {meal.imageUrl ? (
-          <Image source={{ uri: meal.imageUrl }} style={styles.image} resizeMode="cover" />
+          <Image source={{ uri: resolveMealImageUrl(meal.imageUrl) }} style={styles.image} resizeMode="cover" />
         ) : (
           <View style={[styles.image, styles.placeholderImage]}>
             <Text style={styles.placeholderEmoji}>🥗</Text>

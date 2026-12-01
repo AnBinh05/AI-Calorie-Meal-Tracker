@@ -10,13 +10,18 @@ import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
+import javax.imageio.ImageIO;
+import javax.imageio.stream.MemoryCacheImageInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.util.Arrays;
+import java.util.Locale;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 @Slf4j
 @Service
@@ -84,6 +89,10 @@ public class StorageService {
      * @return URL công khai (Supabase public CDN URL hoặc đường dẫn cục bộ /uploads/...)
      */
     public String storeFile(MultipartFile file) {
+        return validateImage(file).get();
+    }
+
+    public Supplier<String> validateImage(MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("File upload không được để trống");
         }
@@ -92,24 +101,58 @@ public class StorageService {
             throw new IllegalArgumentException("Kích thước tệp vượt quá giới hạn cho phép (tối đa 5MB)");
         }
 
-        String contentType = file.getContentType();
-        if (contentType != null && !contentType.isBlank() && !contentType.startsWith("image/")) {
-            throw new IllegalArgumentException("Định dạng tệp không hợp lệ. Chỉ chấp nhận tệp hình ảnh (JPEG, PNG, WebP)");
+        String format = detectImageFormat(file);
+        String contentType = "image/" + format;
+        String declaredType = file.getContentType();
+        if (declaredType != null && !declaredType.isBlank() && !contentType.equalsIgnoreCase(declaredType)) {
+            throw invalidImage();
         }
 
-        String originalFilename = file.getOriginalFilename();
-        String extension = "";
-        if (originalFilename != null && originalFilename.contains(".")) {
-            extension = originalFilename.substring(originalFilename.lastIndexOf("."));
-        } else {
-            extension = ".jpg";
-        }
+        String filename = UUID.randomUUID() + (format.equals("jpeg") ? ".jpg" : "." + format);
+        return () -> storeValidatedFile(file, filename, contentType);
+    }
 
-        String uniqueFilename = UUID.randomUUID().toString() + extension;
+    private static String detectImageFormat(MultipartFile file) {
+        try (InputStream input = file.getInputStream();
+             var imageInput = new MemoryCacheImageInputStream(input)) {
+            byte[] header = new byte[16];
+            imageInput.readFully(header);
+            imageInput.seek(0);
+            if (Arrays.equals(header, 0, 4, new byte[]{'R', 'I', 'F', 'F'}, 0, 4)
+                    && Arrays.equals(header, 8, 15, new byte[]{'W', 'E', 'B', 'P', 'V', 'P', '8'}, 0, 7)
+                    && (header[15] == ' ' || header[15] == 'L' || header[15] == 'X')) {
+                return "webp";
+            }
+
+            var readers = ImageIO.getImageReaders(imageInput);
+            if (readers.hasNext()) {
+                var reader = readers.next();
+                try {
+                    reader.setInput(imageInput);
+                    String format = reader.getFormatName().toLowerCase(Locale.ROOT);
+                    if ((format.equals("jpeg") || format.equals("png"))
+                            && reader.getWidth(0) > 0 && reader.getHeight(0) > 0) {
+                        return format;
+                    }
+                } finally {
+                    reader.dispose();
+                }
+            }
+        } catch (IOException e) {
+            throw invalidImage();
+        }
+        throw invalidImage();
+    }
+
+    private static IllegalArgumentException invalidImage() {
+        return new IllegalArgumentException("Định dạng tệp không hợp lệ. Chỉ chấp nhận JPEG, PNG hoặc WebP.");
+    }
+
+    private String storeValidatedFile(MultipartFile file, String uniqueFilename, String contentType) {
 
         if (supabaseEnabled && isSupabaseConfigured()) {
             try {
-                return uploadToSupabase(file, uniqueFilename);
+                return uploadToSupabase(file, uniqueFilename, contentType);
             } catch (HttpStatusCodeException e) {
                 log.warn("Lỗi upload Supabase Storage (HTTP {}): {}, chuyển sang lưu trữ cục bộ...",
                         e.getStatusCode(), e.getResponseBodyAsString());
@@ -136,7 +179,7 @@ public class StorageService {
         return cleanUrl;
     }
 
-    private String uploadToSupabase(MultipartFile file, String filename) throws IOException {
+    private String uploadToSupabase(MultipartFile file, String filename, String contentType) throws IOException {
         String baseUrl = getNormalizedBaseUrl();
         String uploadUrl = String.format("%s/storage/v1/object/%s/%s", baseUrl, bucketName, filename);
 
@@ -144,10 +187,6 @@ public class StorageService {
         headers.set("Authorization", "Bearer " + supabaseKey.trim());
         headers.set("apiKey", supabaseKey.trim());
 
-        String contentType = file.getContentType();
-        if (contentType == null || contentType.isBlank()) {
-            contentType = MediaType.APPLICATION_OCTET_STREAM_VALUE;
-        }
         headers.setContentType(MediaType.parseMediaType(contentType));
         headers.set("x-upsert", "true");
 

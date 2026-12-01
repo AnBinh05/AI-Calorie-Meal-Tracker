@@ -14,6 +14,9 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Path;
 
@@ -63,7 +66,7 @@ class StorageServiceTest {
     @Test
     @DisplayName("Ném ngoại lệ IllegalArgumentException khi định dạng tệp không phải là ảnh")
     void testStoreFileThrowsOnInvalidMimeType() {
-        MockMultipartFile textFile = new MockMultipartFile("image", "test.txt", "text/plain", "hello".getBytes());
+        MockMultipartFile textFile = new MockMultipartFile("image", "test.jpg", "image/jpeg", "hello".getBytes());
 
         assertThatThrownBy(() -> storageService.storeFile(textFile))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -72,9 +75,9 @@ class StorageServiceTest {
 
     @Test
     @DisplayName("Lưu trữ tệp cục bộ khi Supabase Storage bị tắt (mặc định cho dev local)")
-    void testStoreFileLocallyWhenSupabaseDisabled() {
+    void testStoreFileLocallyWhenSupabaseDisabled() throws IOException {
         MockMultipartFile file = new MockMultipartFile(
-                "image", "dinner.png", "image/png", "fake image content".getBytes()
+                "image", "dinner.jpg", "image/png", imageBytes("png")
         );
 
         storageService.setSupabaseConfig(false, "", "", "meals");
@@ -88,9 +91,9 @@ class StorageServiceTest {
 
     @Test
     @DisplayName("Tải tệp thành công lên Supabase Storage và nhận lại Public CDN URL")
-    void testStoreFileSupabaseSuccess() {
+    void testStoreFileSupabaseSuccess() throws IOException {
         MockMultipartFile file = new MockMultipartFile(
-                "image", "salad.jpg", "image/jpeg", "image bytes".getBytes()
+                "image", "salad.jpg", "image/jpeg", imageBytes("jpg")
         );
 
         storageService.setSupabaseConfig(true, "https://myproject.supabase.co", "test-key-123", "meals");
@@ -117,9 +120,9 @@ class StorageServiceTest {
 
     @Test
     @DisplayName("Tự động fallback lưu cục bộ khi kết nối Supabase Storage gặp sự cố")
-    void testStoreFileSupabaseFallbackOnException() {
+    void testStoreFileSupabaseFallbackOnException() throws IOException {
         MockMultipartFile file = new MockMultipartFile(
-                "image", "pho.jpg", "image/jpeg", "image bytes".getBytes()
+                "image", "pho.jpg", "image/jpeg", imageBytes("jpg")
         );
 
         storageService.setSupabaseConfig(true, "https://myproject.supabase.co", "test-key-123", "meals");
@@ -136,6 +139,13 @@ class StorageServiceTest {
         // Fallback lưu cục bộ an toàn
         assertThat(resultUrl).startsWith("/uploads/");
         assertThat(resultUrl).endsWith(".jpg");
+    }
+
+    private static byte[] imageBytes(String format) throws IOException {
+        var image = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB);
+        var output = new ByteArrayOutputStream();
+        ImageIO.write(image, format, output);
+        return output.toByteArray();
     }
 
     @Test

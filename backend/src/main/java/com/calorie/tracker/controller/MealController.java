@@ -42,7 +42,7 @@ public class MealController {
             @RequestParam("image") MultipartFile image
     ) {
         // Tối ưu hóa hiệu năng: Thực thi song song Upload Supabase và Phân tích Gemini Vision
-        CompletableFuture<String> storageFuture = CompletableFuture.supplyAsync(() -> storageService.storeFile(image));
+        CompletableFuture<String> storageFuture = CompletableFuture.supplyAsync(storageService.validateImage(image));
         CompletableFuture<MealAnalysisResponse> aiFuture = CompletableFuture.supplyAsync(() -> geminiVisionService.analyzeMealImage(image, null));
 
         CompletableFuture.allOf(storageFuture, aiFuture).join();

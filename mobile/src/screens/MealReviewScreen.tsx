@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { CustomButton } from '../components/CustomButton';
 import { AddMealItemModal } from '../components/AddMealItemModal';
 import { MealReviewItemCard } from '../components/MealReviewItemCard';
-import { api } from '../services/api';
+import { api, resolveMealImageUrl } from '../services/api';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { colors } from '../theme';
@@ -120,7 +120,7 @@ export const MealReviewScreen = ({ route, navigation }: NativeStackScreenProps<R
         </View>
 
         {(imageUri ?? meal?.imageUrl) ? (
-          <Image source={{ uri: imageUri ?? meal?.imageUrl }} style={styles.mealPreview} resizeMode="cover" />
+          <Image source={{ uri: imageUri ?? resolveMealImageUrl(meal?.imageUrl) }} style={styles.mealPreview} resizeMode="cover" />
         ) : null}
 
         {/* Meal Type Selector */}

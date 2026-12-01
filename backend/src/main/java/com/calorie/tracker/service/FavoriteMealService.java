@@ -111,6 +111,10 @@ public class FavoriteMealService {
             favoriteName = favoriteName + " (" + LocalDate.now() + ")";
         }
 
+        if (favoriteName.length() > 120) {
+            throw new BadRequestException("Tên món không được vượt quá 120 ký tự");
+        }
+
         FavoriteMeal favoriteMeal = FavoriteMeal.builder()
                 .user(user)
                 .name(favoriteName)
