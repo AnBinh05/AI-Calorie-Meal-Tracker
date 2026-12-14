@@ -21,9 +21,11 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 
 @RestController
 @RequestMapping("/api/v1/meals")
@@ -40,12 +42,25 @@ public class MealController {
     @Operation(summary = "Upload ảnh bữa ăn và phân tích dinh dưỡng qua Gemini Flash Vision API")
     public ResponseEntity<ApiResponse<MealAnalysisResponse>> analyzeMealImage(
             @RequestParam("image") MultipartFile image
-    ) {
+    ) throws IOException {
+        // Đọc byte ảnh một lần trên luồng chính để đảm bảo an toàn đa luồng khi chạy song song
+        byte[] imageBytes = image.getBytes();
+        String contentType = image.getContentType();
+
         // Tối ưu hóa hiệu năng: Thực thi song song Upload Supabase và Phân tích Gemini Vision
         CompletableFuture<String> storageFuture = CompletableFuture.supplyAsync(storageService.validateImage(image));
-        CompletableFuture<MealAnalysisResponse> aiFuture = CompletableFuture.supplyAsync(() -> geminiVisionService.analyzeMealImage(image, null));
+        CompletableFuture<MealAnalysisResponse> aiFuture = CompletableFuture.supplyAsync(
+                () -> geminiVisionService.analyzeMealImageBytes(imageBytes, contentType, null)
+        );
 
-        CompletableFuture.allOf(storageFuture, aiFuture).join();
+        try {
+            CompletableFuture.allOf(storageFuture, aiFuture).join();
+        } catch (CompletionException ex) {
+            if (ex.getCause() instanceof RuntimeException runtimeEx) {
+                throw runtimeEx;
+            }
+            throw ex;
+        }
 
         MealAnalysisResponse analysis = aiFuture.join();
         String storedImageUrl = storageFuture.join();
