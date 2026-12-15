@@ -98,27 +98,8 @@ export const AiMealReviewModal: React.FC<AiMealReviewModalProps> = ({
             };
           })
         );
-      } else if (mode === 'manual') {
-        setItems([]);
       } else {
-        // Fallback default item
-        setItems([
-          {
-            id: '1',
-            name: 'Món ăn nhận diện',
-            grams: 150,
-            initialGrams: 150,
-            initialCalories: 250,
-            initialProtein: 15,
-            initialCarbs: 30,
-            initialFat: 8,
-            calories: 250,
-            protein: 15,
-            carbs: 30,
-            fat: 8,
-            servingSize: '1 phần',
-          },
-        ]);
+        setItems([]);
       }
     }
   }, [isOpen, initialMealName, initialMealType, initialItems, mode]);
