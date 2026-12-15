@@ -1,11 +1,11 @@
 package com.calorie.tracker.service;
 
 import com.calorie.tracker.dto.response.MealAnalysisResponse;
-import com.calorie.tracker.dto.response.MealItemDto;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.*;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -35,7 +35,14 @@ public class GeminiVisionService {
     private String apiUrl;
 
     private final ObjectMapper objectMapper;
-    private final RestTemplate restTemplate = createDefaultRestTemplate();
+    private RestTemplate restTemplate = createDefaultRestTemplate();
+
+    @Autowired(required = false)
+    public void setRestTemplate(RestTemplate restTemplate) {
+        if (restTemplate != null) {
+            this.restTemplate = restTemplate;
+        }
+    }
 
     private static RestTemplate createDefaultRestTemplate() {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
@@ -46,8 +53,11 @@ public class GeminiVisionService {
 
     public MealAnalysisResponse analyzeMealImage(MultipartFile imageFile, String imageUrl) {
         if (apiKey == null || apiKey.isBlank()) {
-            log.warn("Gemini API key chưa được cấu hình. Sử dụng dữ liệu mô phỏng thông minh cho phát triển...");
-            return getFallbackAnalysis(imageUrl);
+            log.error("Gemini API key chưa được cấu hình — từ chối trả về dữ liệu mẫu giả lập.");
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "Dịch vụ phân tích ảnh AI chưa được cấu hình API Key. Vui lòng thiết lập GEMINI_API_KEY hoặc nhập món thủ công."
+            );
         }
 
         try {
@@ -61,8 +71,11 @@ public class GeminiVisionService {
 
     public MealAnalysisResponse analyzeMealImageBytes(byte[] imageBytes, String mimeType, String imageUrl) {
         if (apiKey == null || apiKey.isBlank()) {
-            log.warn("Gemini API key chưa được cấu hình. Sử dụng dữ liệu mô phỏng thông minh cho phát triển...");
-            return getFallbackAnalysis(imageUrl);
+            log.error("Gemini API key chưa được cấu hình — từ chối trả về dữ liệu mẫu giả lập.");
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "Dịch vụ phân tích ảnh AI chưa được cấu hình API Key. Vui lòng thiết lập GEMINI_API_KEY hoặc nhập món thủ công."
+            );
         }
 
         String base64Image = Base64.getEncoder().encodeToString(imageBytes);
@@ -228,60 +241,5 @@ public class GeminiVisionService {
             trimmed = trimmed.substring(0, trimmed.length() - 3);
         }
         return trimmed.trim();
-    }
-
-    private MealAnalysisResponse getFallbackAnalysis(String imageUrl) {
-        List<MealItemDto> mockItems = List.of(
-                MealItemDto.builder()
-                        .name("Cơm trắng")
-                        .estimatedWeightGrams(150.0)
-                        .servingSize("1 bát vừa")
-                        .calories(195.0)
-                        .protein(4.2)
-                        .carbs(43.5)
-                        .fat(0.4)
-                        .fiber(0.6)
-                        .confidenceScore(0.95)
-                        .build(),
-                MealItemDto.builder()
-                        .name("Ức gà nướng thảo mộc")
-                        .estimatedWeightGrams(150.0)
-                        .servingSize("1 miếng lớn")
-                        .calories(247.5)
-                        .protein(46.5)
-                        .carbs(0.0)
-                        .fat(5.4)
-                        .fiber(0.0)
-                        .confidenceScore(0.92)
-                        .build(),
-                MealItemDto.builder()
-                        .name("Salad rau củ & dầu ô liu")
-                        .estimatedWeightGrams(100.0)
-                        .servingSize("1 đĩa nhỏ")
-                        .calories(85.0)
-                        .protein(1.8)
-                        .carbs(6.5)
-                        .fat(6.0)
-                        .fiber(2.8)
-                        .confidenceScore(0.89)
-                        .build()
-        );
-
-        double totalCalories = mockItems.stream().mapToDouble(MealItemDto::getCalories).sum();
-        double totalProtein = mockItems.stream().mapToDouble(MealItemDto::getProtein).sum();
-        double totalCarbs = mockItems.stream().mapToDouble(MealItemDto::getCarbs).sum();
-        double totalFat = mockItems.stream().mapToDouble(MealItemDto::getFat).sum();
-
-        return MealAnalysisResponse.builder()
-                .suggestedMealName("Cơm ức gà nướng kèm Salad rau củ")
-                .imageUrl(imageUrl)
-                .estimatedTotalCalories(Math.round(totalCalories * 10.0) / 10.0)
-                .estimatedTotalProtein(Math.round(totalProtein * 10.0) / 10.0)
-                .estimatedTotalCarbs(Math.round(totalCarbs * 10.0) / 10.0)
-                .estimatedTotalFat(Math.round(totalFat * 10.0) / 10.0)
-                .healthTip("Bữa ăn rất cân đối! Hàm lượng protein cao hỗ trợ phục hồi và phát triển cơ bắp, kèm chất xơ dồi dào từ rau xanh giúp hệ tiêu hóa khỏe mạnh.")
-                .recognizedItems(mockItems)
-                .rawAiResponse("DEMO_FALLBACK_ANALYSIS")
-                .build();
     }
 }

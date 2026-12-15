@@ -56,6 +56,14 @@ public class MealController {
         try {
             CompletableFuture.allOf(storageFuture, aiFuture).join();
         } catch (CompletionException ex) {
+            // Nếu phân tích AI thất bại nhưng ảnh đã kịp tải lên storage, dọn dẹp ảnh mồ côi để tránh rác bộ nhớ
+            if (storageFuture.isDone() && !storageFuture.isCompletedExceptionally()) {
+                try {
+                    storageService.deleteFile(storageFuture.join());
+                } catch (Exception ignored) {
+                    // Best-effort cleanup
+                }
+            }
             if (ex.getCause() instanceof RuntimeException runtimeEx) {
                 throw runtimeEx;
             }
